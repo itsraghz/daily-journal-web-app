@@ -1,0 +1,704 @@
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Daily Journal v1.4</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/quill@2.0.3/dist/quill.snow.css" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/@highlightjs/cdn-assets@11.9.0/styles/atom-one-dark.min.css" rel="stylesheet">
+<style>
+  #editor { min-height: 14rem; font-family: inherit; }
+  #editor .ql-editor { min-height: 14rem; max-height: 28rem; }
+  .ql-toolbar .ql-stroke { stroke: var(--bs-body-color); }
+  .ql-toolbar .ql-fill { fill: var(--bs-body-color); }
+  .ql-toolbar .ql-picker { color: var(--bs-body-color); }
+  .ql-toolbar .ql-picker-options, .ql-snow .ql-tooltip { background: var(--bs-body-bg); color: var(--bs-body-color); }
+  .ql-snow .ql-tooltip input[type=text] { background: var(--bs-body-bg); color: var(--bs-body-color); }
+  .ql-toolbar button.ql-active .ql-stroke, .ql-toolbar button:hover .ql-stroke { stroke: var(--bs-info); }
+  .ql-snow .ql-editor .ql-code-block-container, .entry-content.ql-editor .ql-code-block-container { background: #282c34; color: #abb2bf; position: relative; padding-top: 1.9rem; }
+  .ql-code-block { font-family: 'JetBrains Mono', ui-monospace, Menlo, Consolas, monospace; }
+  .entry-content.ql-editor { padding: 0; height: auto; overflow: visible; font-family: inherit; }
+  .copy-code { position: absolute; top: .2rem; right: .3rem; font-size: .75rem; }
+  body { font-family: 'JetBrains Mono', ui-monospace, Menlo, Consolas, monospace; font-size: .92rem; }
+  section, h2, h3, #list { scroll-margin-top: 7rem; }
+  .panel-btn { padding: .65rem 1rem; font-weight: 700; color: #f1f3f5; }
+  .panel-btn:hover, .panel-btn:active, .panel-btn.show { color: #fff !important; }
+  #writeHead { background: #24503f; }
+  #findHead { background: #234a6b; }
+  #designHead { background: #473a6e; }
+  #historyHead { background: #634a22; }
+  .panel-toggle::after { content: '\25BE'; float: right; }
+  .panel-toggle.collapsed::after { content: '\25B8'; }
+  #marks, #marksMenu { max-height: 35vh; overflow-y: auto; overflow-x: hidden; }
+  #marks a { display: block; padding: .2rem .5rem; text-decoration: none; overflow-wrap: anywhere; }
+  #marksMenu { max-height: 60vh; width: min(20rem, 90vw); }
+  @media (max-width: 575.98px) { #marksMenu { position: fixed !important; inset: 6.5rem 1rem auto 1rem !important; width: auto; transform: none !important; } }
+  #marksMenu .dropdown-item { white-space: normal; overflow-wrap: anywhere; }
+  .panel-btn::after { content: '\25BE'; float: right; }
+  .panel-btn.collapsed::after { content: '\25B8'; }
+  pre.ascii { font-family: 'JetBrains Mono', ui-monospace, Menlo, Consolas, monospace; font-size: .75rem; line-height: 1.25; overflow-x: auto; }
+  .entry-content { overflow-wrap: anywhere; }
+  .entry-title { overflow-wrap: anywhere; }
+  #toc a { display: block; padding: .2rem .5rem; text-decoration: none; border-left: 2px solid transparent; }
+  #toc a.sub { padding-left: 1.4rem; font-size: .85em; }
+  #toc a.active { border-left-color: var(--bs-info); color: var(--bs-info); }
+  .diagram { background: #fff; border-radius: .5rem; padding: 1rem; overflow-x: auto; }
+</style>
+</head>
+<body>
+<nav class="navbar sticky-top bg-body-tertiary border-bottom">
+  <div class="container-fluid gap-2">
+    <a class="navbar-brand" href="#">Daily Journal <span class="badge text-bg-warning fs-6">v1.4</span></a>
+    <div class="d-flex flex-wrap gap-1 align-items-center">
+      <button class="btn btn-sm btn-primary" type="button" data-panel="write">New entry</button>
+      <button class="btn btn-sm btn-outline-light" type="button" data-panel="find">Search</button>
+      <div class="dropdown">
+        <button class="btn btn-sm btn-outline-warning dropdown-toggle" type="button" id="marksBtn" data-bs-toggle="dropdown" aria-expanded="false">Bookmarks (0)</button>
+        <ul class="dropdown-menu" id="marksMenu"></ul>
+      </div>
+      <button class="btn btn-sm btn-success" type="button" id="exportBtn">Export</button>
+      <button class="btn btn-sm btn-outline-info" type="button" id="importBtn">Import</button>
+      <button class="btn btn-sm btn-outline-light" type="button" data-panel="design">Design</button>
+      <button class="btn btn-sm btn-outline-light" type="button" data-panel="history">Versions</button>
+      <input type="file" id="file" accept=".json,application/json" hidden>
+    </div>
+  </div>
+</nav>
+
+<div class="container-fluid py-3">
+<div class="row">
+<aside class="col-lg-2 d-none d-lg-block">
+  <div class="position-sticky overflow-auto" style="top:5rem; max-height:calc(100vh - 6rem)">
+    <button class="btn btn-sm w-100 text-start fw-bold text-warning px-2 panel-toggle" type="button" id="marksHead" data-bs-toggle="collapse" data-bs-target="#marksBody" aria-controls="marksBody" aria-expanded="true">&#9733; Bookmarks</button>
+    <div id="marksBody" class="collapse show mb-3"><div id="marks" class="small"></div></div>
+    <div class="small fw-bold text-secondary px-2 border-top pt-2">Contents</div>
+    <div id="toc"></div>
+  </div>
+</aside>
+<main class="col-lg-10">
+
+<div id="alerts" aria-live="polite"></div>
+
+<section id="write" class="card mb-3">
+  <h2 class="card-header h5 mb-0 p-0" id="writeHead" data-toc="New entry">
+    <button class="btn w-100 text-start panel-btn collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#writeBody" aria-controls="writeBody" aria-expanded="false">New entry</button>
+  </h2>
+  <div id="writeBody" class="collapse"><div class="card-body">
+<form id="form"  autocomplete="off">
+        <label class="form-label" for="fWhen">Date and time</label>
+        <input class="form-control mb-2" type="datetime-local" id="fWhen" required>
+        <label class="form-label" for="fSubject">Subject</label>
+        <input class="form-control mb-2" id="fSubject" maxlength="200" required>
+        <label class="form-label" for="fAuthor">Author</label>
+        <input class="form-control mb-2" id="fAuthor" maxlength="60" value="Raghs">
+        <div class="form-label" id="contentLabel">Content</div>
+        <div class="mb-2"><div id="editor" aria-labelledby="contentLabel"></div></div>
+        <label class="form-label" for="fTags">Tags</label>
+        <input class="form-control" id="fTags" placeholder="#family #work learning">
+        <div class="form-text mb-3">Separate with spaces or commas. #hashtags typed in the content are added too, except inside code.</div>
+        <div class="d-flex gap-2">
+          <button class="btn btn-primary" type="submit" id="saveBtn">Save entry</button>
+          <button class="btn btn-outline-secondary" type="button" id="resetBtn">Clear</button>
+        </div>
+      </form>
+  </div></div>
+</section>
+<section id="find" class="card mb-3">
+  <h2 class="card-header h5 mb-0 p-0" id="findHead" data-toc="Search and filter">
+    <button class="btn w-100 text-start panel-btn" type="button" data-bs-toggle="collapse" data-bs-target="#findBody" aria-controls="findBody" aria-expanded="true">Search and filter</button>
+  </h2>
+  <div id="findBody" class="collapse show"><div class="card-body">
+<div>
+        <div class="row g-2">
+          <div class="col-md-8"><input class="form-control" type="search" id="q" placeholder="Search words or #tag" aria-label="Search"></div>
+          <div class="col-md-4">
+            <select class="form-select" id="scope" aria-label="Search in">
+              <option value="all">Everywhere</option>
+              <option value="subject">Title only</option>
+              <option value="content">Content only</option>
+              <option value="tags">Tags only</option>
+              <option value="author">Author only</option>
+            </select>
+          </div>
+          <div class="col-6 col-md-4"><label class="form-label small mb-0" for="from">From</label><input class="form-control" type="date" id="from"></div>
+          <div class="col-6 col-md-4"><label class="form-label small mb-0" for="to">To</label><input class="form-control" type="date" id="to"></div>
+          <div class="col-md-4"><label class="form-label small mb-0" for="sort">Sort</label>
+            <select class="form-select" id="sort"><option value="desc">Newest first</option><option value="asc">Oldest first</option></select></div>
+        </div>
+        <div class="form-check form-switch mt-2"><input class="form-check-input" type="checkbox" role="switch" id="marked"><label class="form-check-label" for="marked">Bookmarked only</label></div>
+        <div id="tagCloud" class="d-flex flex-wrap gap-1 mt-2"></div>
+        <div class="d-flex justify-content-between align-items-center mt-2">
+          <span id="count" class="small text-secondary"></span>
+          <button class="btn btn-sm btn-outline-secondary" type="button" id="clearFilters">Reset filters</button>
+        </div>
+      </div>
+<p class="small text-secondary mb-0 mt-2">Entries live in this browser only. Use Export in the top bar to back them up. Import merges.</p>
+  </div></div>
+</section>
+<section id="journal" class="mb-3">
+  <h2 class="h5" id="entriesHead">Entries</h2>
+  <div id="list"></div>
+</section>
+
+<section id="design" class="card mb-3">
+  <h2 class="card-header h5 mb-0 p-0" id="designHead" data-toc="Design">
+    <button class="btn w-100 text-start panel-btn collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#designBody" aria-controls="designBody" aria-expanded="false">Design</button>
+  </h2>
+  <div id="designBody" class="collapse"><div class="card-body">
+<h3 class="h6">Screen layout</h3>
+  <pre class="ascii border rounded p-3">
++--------------------------------------------------+
+| Daily Journal v1.2                               |
+| [New] [Search] [Export] [Import] [Design] [Vers] |
++--------------------------------------------------+
+| > New entry          (opens from the menu)       |
+| v Search and filter  words, scope, dates, tags   |
++--------------------------------------------------+
+| Entries: list, 10 per page                       |
+|          or one full entry with Back             |
+| Bookmarks: top menu, and left panel on desktop   |
++--------------------------------------------------+
+| > Design             (opens from the menu)       |
+| > Version History    (opens from the menu)       |
++--------------------------------------------------+</pre>
+
+  <h3 class="h6">Data flow (Mermaid)</h3>
+  <div class="diagram"><pre class="mermaid">
+flowchart LR
+  F[Entry form] -->|save| S[localStorage]
+  S -->|load| L[Entry list]
+  Q[Search and filters] -->|narrow| L
+  S -->|export| J[JSON file]
+  J -->|import and merge| S
+  </pre></div>
+
+  <h3 class="h6">MEBN target (PlantUML)</h3>
+  <div class="diagram"><img class="img-fluid" alt="Sequence diagram: Bootstrap UI calls Express API, which reads and writes MongoDB" src="https://kroki.io/plantuml/png/eNpVjr0OwjAMhPc8hdUVIX7GDggKDB2gSMADmMZCkUoSxS4_b49TBBKT5e_Od16yYJL-1hlsJSQ4MyUTFbnWRfQCRRWCsCSMcK4LQNbxb9gHSzCC7TMmYh4sq0NtLApekAl2wV_Dpsp8U5lcAOOFpkAJj-SEgLykl1GgWC-VH5rjCSYY3SRrjthkrrLGlOC8Zkjjyeg6_h0x3smCsx_vt2I-ncE6EQrZoSLz_EL5qYXOcZaW5G1_696LL1Q3"></div>
+  <details class="mt-2"><summary>PlantUML source (the image above needs internet)</summary><pre class="border rounded p-3">@startuml
+actor User
+participant "Bootstrap UI" as UI
+participant "Node + Express" as API
+database MongoDB as DB
+User -&gt; UI : write entry
+UI -&gt; API : POST /api/entries
+API -&gt; DB : insertOne
+DB --&gt; API : saved id
+API --&gt; UI : 201 Created
+UI --&gt; User : entry listed
+@enduml</pre></details>
+
+  <h3 class="h6">Entry format</h3>
+  <p>Bookmarks are kept apart from the entries, under <code>bookmarks</code> in the exported file, so marking one does not change its Updated time.</p>
+<p><code>content</code> is plain text for search, <code>contentHtml</code> is shown, and <code>contentDelta</code> reloads the editor. One entry maps to one MongoDB document later. <code>id</code> can become a unique <code>entryId</code> field.</p>
+<pre class="border rounded p-3">{
+  "id": "k3j9x2...",
+  "dateTime": "2026-12-25T21:30",
+  "subject": "Christmas evening",
+  "author": "Raghs",
+  "content": "Quiet day at home. #family",
+  "contentHtml": "<p>Quiet day at <strong>home</strong>. #family</p>",
+  "contentDelta": [{ "insert": "Quiet day at home. #family\\n" }],
+  "tags": ["family"],
+  "createdAt": "2026-12-25T16:00:00.000Z",
+  "updatedAt": "2026-12-25T16:00:00.000Z"
+}</pre>
+  <table class="table table-sm table-bordered">
+    <thead><tr><th>Now (browser)</th><th>Later (Express route)</th></tr></thead>
+    <tbody>
+      <tr><td>Save new entry</td><td>POST /api/entries</td></tr>
+      <tr><td>Search and filter</td><td>GET /api/entries?q=&amp;tag=&amp;from=&amp;to=</td></tr>
+      <tr><td>Edit entry</td><td>PUT /api/entries/:id</td></tr>
+      <tr><td>Delete entry</td><td>DELETE /api/entries/:id</td></tr>
+      <tr><td>Import JSON</td><td>POST /api/entries/import</td></tr>
+    </tbody>
+  </table>
+
+  </div></div>
+</section>
+<section id="history" class="card mb-3">
+  <h2 class="card-header h5 mb-0 p-0" id="historyHead" data-toc="Version History">
+    <button class="btn w-100 text-start panel-btn collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#historyBody" aria-controls="historyBody" aria-expanded="false">Version History</button>
+  </h2>
+  <div id="historyBody" class="collapse"><div class="card-body">
+<div class="accordion" id="versions">
+    <!-- newest first: add each new version above the previous one -->
+    <div class="accordion-item">
+      <h3 class="accordion-header h6" data-toc="v1.4">
+        <button class="accordion-button" type="button" data-bs-toggle="collapse" data-bs-target="#v14">v1.4 &middot; 26 Dec 2026</button>
+      </h3>
+      <div id="v14" class="accordion-collapse collapse show">
+        <div class="accordion-body table-responsive">
+          <table class="table table-sm mb-0">
+            <thead><tr><th>Version</th><th>Date</th><th>Author</th><th>Changes</th></tr></thead>
+            <tbody><tr><td>1.4</td><td>26 Dec 2026</td><td>Raghavan M (context, prompt, spec) with Claude (drafting)</td>
+              <td>Search dropdown gains Author only; new Bookmarked only switch that combines with the other filters; the Bookmarks list in the left panel can be collapsed.</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+    <div class="accordion-item">
+      <h3 class="accordion-header h6" data-toc="v1.3">
+        <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#v13">v1.3 &middot; 26 Dec 2026</button>
+      </h3>
+      <div id="v13" class="accordion-collapse collapse">
+        <div class="accordion-body table-responsive">
+          <table class="table table-sm mb-0">
+            <thead><tr><th>Version</th><th>Date</th><th>Author</th><th>Changes</th></tr></thead>
+            <tbody><tr><td>1.3</td><td>26 Dec 2026</td><td>Raghavan M (context, prompt, spec) with Claude (drafting)</td>
+              <td>Bookmarks, reachable from the top menu and the left panel, included in export and import; a distinct muted colour on each panel heading.</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+    <div class="accordion-item">
+      <h3 class="accordion-header h6" data-toc="v1.2">
+        <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#v12">v1.2 &middot; 26 Dec 2026</button>
+      </h3>
+      <div id="v12" class="accordion-collapse collapse">
+        <div class="accordion-body table-responsive">
+          <table class="table table-sm mb-0">
+            <thead><tr><th>Version</th><th>Date</th><th>Author</th><th>Changes</th></tr></thead>
+            <tbody><tr><td>1.2</td><td>26 Dec 2026</td><td>Raghavan M (context, prompt, spec) with Claude (drafting)</td>
+              <td>Export and Import in the top bar; collapsible search and filter panel above the entries; compact list (10 per page) with a full entry view; New entry, Design and Version History as panels opened from the menu.</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+    <div class="accordion-item">
+      <h3 class="accordion-header h6" data-toc="v1.1">
+        <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#v11">v1.1 &middot; 26 Dec 2026</button>
+      </h3>
+      <div id="v11" class="accordion-collapse collapse">
+        <div class="accordion-body table-responsive">
+          <table class="table table-sm mb-0">
+            <thead><tr><th>Version</th><th>Date</th><th>Author</th><th>Changes</th></tr></thead>
+            <tbody><tr><td>1.1</td><td>26 Dec 2026</td><td>Raghavan M (context, prompt, spec) with Claude (drafting)</td>
+              <td>Author field (default Raghs); created and updated date and time on each entry; rich text editor; code blocks with syntax highlighting and copy button; v1.0 entries carried forward.</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+    <div class="accordion-item">
+      <h3 class="accordion-header h6" data-toc="v1.0">
+        <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#v10">v1.0 &middot; 25 Dec 2026</button>
+      </h3>
+      <div id="v10" class="accordion-collapse collapse">
+        <div class="accordion-body table-responsive">
+          <table class="table table-sm mb-0">
+            <thead><tr><th>Version</th><th>Date</th><th>Author</th><th>Changes</th></tr></thead>
+            <tbody><tr><td>1.0</td><td>25 Dec 2026</td><td>Raghavan M (context, prompt, spec) with Claude (drafting)</td>
+              <td>First release: entries with date and time, subject, content and tags; edit and delete; search by title, content, tag and date range; localStorage; JSON export and merge import; design notes.</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  </div></div>
+</section>
+</main>
+</div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@highlightjs/cdn-assets@11.9.0/highlight.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/quill@2.0.3/dist/quill.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/dompurify@3.1.7/dist/purify.min.js"></script>
+<script>
+(() => {
+'use strict';
+const KEY = 'raghs.journal.v2', OLD_KEY = 'raghs.journal.v1', DEFAULT_AUTHOR = 'Raghs', MARK_KEY = 'raghs.journal.bookmarks';
+const $ = id => document.getElementById(id);
+let entries = [], editingId = null, dirty = false, locked = false;
+const activeTags = new Set();
+
+const TIPS = { 'button.ql-code': 'Inline code', 'button.ql-code-block': 'Code block', 'button.ql-blockquote': 'Quote', 'button.ql-link': 'Link', 'button.ql-clean': 'Clear formatting' };
+const ready = !!(window.Quill && window.hljs && window.DOMPurify);
+const LANGS = [['plain','Plain text'],['java','Java'],['javascript','JavaScript'],['typescript','TypeScript'],['xml','HTML / XML'],['css','CSS'],
+  ['php','PHP'],['sql','SQL'],['json','JSON'],['yaml','YAML'],['bash','Shell'],['ini','Properties / INI']].map(([key, label]) => ({ key, label }));
+const quill = ready ? new Quill('#editor', {
+  theme: 'snow',
+  formats: ['bold','italic','underline','strike','color','background','header','list','indent','blockquote','code','code-block','code-token','link','align'],
+  modules: {
+    syntax: { hljs: window.hljs, languages: LANGS },
+    toolbar: [[{ header: [1, 2, 3, false] }], ['bold','italic','underline','strike'], [{ color: [] }, { background: [] }],
+      [{ list: 'ordered' }, { list: 'bullet' }, { align: [] }], ['blockquote','link','code','code-block'], ['clean']]
+  }
+}) : null;
+if (quill) {
+  Object.entries(TIPS).forEach(([sel, tip]) => { const b = document.querySelector('.ql-toolbar ' + sel); if (b) { b.title = tip; b.setAttribute('aria-label', tip); } });
+  quill.root.setAttribute('role', 'textbox'); quill.root.setAttribute('aria-labelledby', 'contentLabel');
+  quill.on('text-change', (d, o, source) => { if (source === 'user') dirty = true; });
+  DOMPurify.addHook('uponSanitizeAttribute', (node, data) => {
+    if (data.attrName !== 'style') return;
+    data.attrValue = data.attrValue.split(';').filter(r => /^\s*(color|background-color)\s*:\s*(#[0-9a-f]{3,8}|rgba?\([\d\s.,%]+\)|[a-z]+)\s*$/i.test(r)).join(';');
+    if (!data.attrValue) data.keepAttr = false;
+  });
+}
+// The language dropdown inside a code block is editor chrome, not content
+function editorHtml() {
+  const copy = quill.root.cloneNode(true);
+  copy.querySelectorAll('select.ql-ui').forEach(n => n.remove());
+  return copy.innerHTML;
+}
+// Tags typed in prose only: code blocks and inline code are skipped
+function proseText(delta) {
+  let text = '', line = '';
+  delta.forEach(op => {
+    if (typeof op.insert !== 'string') return;
+    op.insert.split(/(\n)/).forEach(part => {
+      if (part === '\n') { if (!op.attributes?.['code-block']) text += line + '\n'; line = ''; }
+      else if (!op.attributes?.code) line += part; else line += ' ';
+    });
+  });
+  return text + line;
+}
+function renderContent(e) {
+  const box = el('div', 'entry-content ql-editor mb-2');
+  if (e.contentHtml && ready) {
+    box.innerHTML = DOMPurify.sanitize(e.contentHtml, { FORBID_TAGS: ['style','img','form','input','button','select','option','textarea','video','audio','iframe','svg','math'] });
+  } else { box.textContent = e.content; box.style.whiteSpace = 'pre-wrap'; }
+  box.querySelectorAll('a').forEach(a => { a.target = '_blank'; a.rel = 'noopener noreferrer'; });
+  const walker = document.createTreeWalker(box, NodeFilter.SHOW_TEXT), nodes = [];
+  while (walker.nextNode()) if (!walker.currentNode.parentElement.closest('a') && /https?:\/\//.test(walker.currentNode.data)) nodes.push(walker.currentNode);
+  nodes.forEach(n => { const f = document.createDocumentFragment(); linkify(f, n.data); n.replaceWith(f); });
+  box.querySelectorAll('.ql-code-block-container').forEach(block => {
+    const code = [...block.querySelectorAll('.ql-code-block')].map(l => l.textContent).join('\n');
+    const btn = el('button', 'btn btn-sm btn-outline-light copy-code', 'Copy'); btn.type = 'button';
+    btn.onclick = () => navigator.clipboard.writeText(code)
+      .then(() => { btn.textContent = 'Copied'; setTimeout(() => btn.textContent = 'Copy', 1500); })
+      .catch(() => btn.textContent = 'Select and copy');
+    block.append(btn);
+  });
+  return box;
+}
+const stampText = iso => { const d = new Date(iso); return isNaN(d) ? 'unknown' : d.toLocaleString('en-IN', { day:'2-digit', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit' }); };
+
+function el(tag, cls, text) {
+  const n = document.createElement(tag);
+  if (cls) n.className = cls;
+  if (text !== undefined) n.textContent = text;
+  return n;
+}
+function notify(msg, type = 'success') {
+  const a = el('div', `alert alert-${type} alert-dismissible`, msg);
+  const x = el('button', 'btn-close'); x.type = 'button'; x.setAttribute('aria-label', 'Close');
+  x.onclick = () => a.remove();
+  a.append(x); $('alerts').replaceChildren(a);
+  if (type === 'success') setTimeout(() => a.remove(), 4000);
+  else a.scrollIntoView({ block: 'nearest' });
+}
+const pad = n => String(n).padStart(2, '0');
+function nowLocal() {
+  const d = new Date();
+  return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 9);
+const cleanTag = t => t.replace(/^#+/, '').replace(/[^\p{L}\p{M}\p{N}_-]/gu, '').toLowerCase();
+function parseTags(tagText, content) {
+  const typed = tagText.split(/[\s,]+/);
+  const inline = [...content.matchAll(/(?:^|\s)#([\p{L}\p{M}\p{N}_-]+)/gu)].map(m => m[1]);
+  return [...new Set([...typed, ...inline].map(cleanTag).filter(Boolean))];
+}
+function normalise(e) {
+  if (!e || typeof e.subject !== 'string' || typeof e.content !== 'string' ||
+      typeof e.dateTime !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(e.dateTime)) return null;
+  const stamp = new Date().toISOString();
+  return {
+    id: typeof e.id === 'string' && e.id ? e.id : newId(),
+    dateTime: e.dateTime.slice(0, 16), subject: e.subject, content: e.content,
+    author: typeof e.author === 'string' && e.author.trim() ? e.author.trim() : DEFAULT_AUTHOR,
+    contentHtml: typeof e.contentHtml === 'string' ? e.contentHtml : '',
+    contentDelta: Array.isArray(e.contentDelta) && e.contentDelta.every(o => o && typeof o.insert === 'string') ? e.contentDelta : null,
+    tags: Array.isArray(e.tags) ? [...new Set(e.tags.filter(t => typeof t === 'string').map(cleanTag).filter(Boolean))] : [],
+    createdAt: typeof e.createdAt === 'string' ? e.createdAt : stamp,
+    updatedAt: typeof e.updatedAt === 'string' ? e.updatedAt : stamp
+  };
+}
+function read() {
+  const raw = localStorage.getItem(KEY) ?? localStorage.getItem(OLD_KEY);
+  if (!raw) return [];
+  const list = JSON.parse(raw);
+  if (!Array.isArray(list)) throw new Error('not a list');
+  return list.map(normalise).filter(Boolean);
+}
+function load() {
+  try { entries = read(); locked = false; }
+  catch (err) {
+    locked = true;
+    notify('Stored entries could not be read, so saving is switched off to avoid overwriting them.', 'danger');
+  }
+}
+function persist(next) {
+  if (locked) { notify('Saving is off because stored entries could not be read.', 'danger'); return false; }
+  try { localStorage.setItem(KEY, JSON.stringify(next)); entries = next; return true; }
+  catch (err) { notify('Could not save: browser storage is full or blocked. Export your entries now.', 'danger'); return false; }
+}
+
+function resetForm() {
+  $('form').reset(); $('fWhen').value = nowLocal();
+  if (quill) { quill.setContents([], 'silent'); quill.history.clear(); }
+  editingId = null; dirty = false;
+  $('saveBtn').textContent = 'Save entry';
+  $('writeHead').firstElementChild.textContent = 'New entry';
+}
+const okToDiscard = () => !dirty || confirm('Discard the unsaved text in the form?');
+
+$('form').addEventListener('input', () => dirty = true);
+$('resetBtn').onclick = () => { if (okToDiscard()) resetForm(); };
+$('form').addEventListener('submit', ev => {
+  ev.preventDefault();
+  if (!quill) return notify('The editor did not load. Check your internet connection and reload.', 'danger');
+  quill.getModule('syntax').highlight(null, true);
+  const subject = $('fSubject').value.trim(), content = quill.getText().trim();
+  if (!subject || !content) return notify('Subject and content cannot be blank.', 'warning');
+  const stamp = new Date().toISOString();
+  const old = entries.find(e => e.id === editingId);
+  const entry = {
+    id: old ? old.id : newId(), dateTime: $('fWhen').value, subject, content,
+    author: $('fAuthor').value.trim() || DEFAULT_AUTHOR,
+    contentHtml: editorHtml(), contentDelta: quill.getContents().ops,
+    tags: parseTags($('fTags').value, proseText(quill.getContents().ops)),
+    createdAt: old ? old.createdAt : stamp, updatedAt: stamp
+  };
+  if (persist([...entries.filter(e => e.id !== entry.id), entry])) { resetForm(); bootstrap.Collapse.getOrCreateInstance($('writeBody'), { toggle: false }).hide(); location.hash = 'entry/' + encodeURIComponent(entry.id); render(); notify('Entry saved.'); }
+});
+
+function filtered() {
+  const terms = $('q').value.toLowerCase().split(/\s+/).filter(Boolean);
+  const scope = $('scope').value, from = $('from').value, to = $('to').value;
+  const dir = $('sort').value === 'asc' ? 1 : -1;
+  return entries.filter(e => {
+    const day = e.dateTime.slice(0, 10);
+    if ($('marked').checked && !isMarked(e.id)) return false;
+    if (from && day < from) return false;
+    if (to && day > to) return false;
+    for (const t of activeTags) if (!e.tags.includes(t)) return false;
+    const tags = e.tags.join(' ');
+    const hay = (scope === 'all' ? `${e.subject}\n${e.content}\n${e.author}\n${tags}` : scope === 'tags' ? tags : e[scope]).toLowerCase();
+    return terms.every(t => t.length > 1 && t.startsWith('#')
+      ? e.tags.some(x => x.startsWith(t.slice(1)))
+      : hay.includes(t));
+  }).sort((a, b) => dir * a.dateTime.localeCompare(b.dateTime));
+}
+function linkify(node, text) {
+  text.split(/(https?:\/\/[^\s<>"]+)/g).forEach((part, i) => {
+    if (i % 2) {
+      const url = part.replace(/[.,;:!?)\]]+$/, '');
+      const a = el('a', '', url); a.href = url; a.target = '_blank'; a.rel = 'noopener noreferrer';
+      node.append(a, part.slice(url.length));
+    } else node.append(part);
+  });
+}
+function tagButton(tag, label) {
+  const b = el('button', `btn btn-sm ${activeTags.has(tag) ? 'btn-info' : 'btn-outline-info'}`, label);
+  b.type = 'button'; b.setAttribute('aria-pressed', activeTags.has(tag));
+  b.onclick = () => { activeTags.has(tag) ? activeTags.delete(tag) : activeTags.add(tag); page = 1; showList(); render(); };
+  return b;
+}
+function card(e) {
+  const c = el('article', 'card mb-2'), body = el('div', 'card-body');
+  const when = new Date(e.dateTime);
+  body.append(el('div', 'small text-secondary', when.toLocaleString('en-IN', { weekday:'short', day:'2-digit', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit' })));
+  body.append(el('div', 'h5 entry-title mt-1', e.subject));
+  body.append(el('div', 'small mb-2', `Author: ${e.author}`));
+  body.append(renderContent(e));
+  const tags = el('div', 'd-flex flex-wrap gap-1 mb-2'); e.tags.forEach(t => tags.append(tagButton(t, '#' + t))); body.append(tags);
+  const edit = el('button', 'btn btn-sm btn-outline-light me-2', 'Edit'); edit.type = 'button';
+  edit.onclick = () => {
+    if (!okToDiscard()) return;
+    if (!quill) return notify('The editor did not load. Check your internet connection and reload.', 'danger');
+    $('fWhen').value = e.dateTime; $('fSubject').value = e.subject; $('fAuthor').value = e.author;
+    quill.setContents(e.contentDelta || [{ insert: e.content + '\n' }], 'silent'); quill.history.clear();
+    $('fTags').value = e.tags.map(t => '#' + t).join(' ');
+    editingId = e.id; dirty = false; openPanel('write');
+    $('saveBtn').textContent = 'Update entry'; $('writeHead').firstElementChild.textContent = 'Edit entry';
+    $('write').scrollIntoView({ behavior: 'smooth' });
+  };
+  const del = el('button', 'btn btn-sm btn-outline-danger', 'Delete'); del.type = 'button';
+  del.onclick = () => {
+    if (!confirm(`Delete "${e.subject}"? This cannot be undone.`)) return;
+    if (persist(entries.filter(x => x.id !== e.id))) { if (editingId === e.id) resetForm(); showList(); render(); }
+  };
+  const mark = markButton(e); mark.classList.add('ms-2');
+  body.append(edit, del, mark);
+  body.append(el('div', 'small text-secondary mt-2', `Created ${stampText(e.createdAt)} · Updated ${stampText(e.updatedAt)}`));
+  c.append(body); return c;
+}
+const PAGE = 10;
+let page = 1;
+const viewId = () => location.hash.startsWith('#entry/') ? decodeURIComponent(location.hash.slice(7)) : '';
+function showList() { if (viewId()) history.pushState('', '', location.pathname + location.search); }
+function openPanel(id) { bootstrap.Collapse.getOrCreateInstance($(id + 'Body'), { toggle: false }).show(); }
+function row(e) {
+  const c = el('article', 'card mb-2'), body = el('div', 'card-body py-2');
+  body.append(el('div', 'small text-secondary', `${stampText(e.dateTime)} · ${e.author}`));
+  const h = el('h3', 'h6 entry-title my-1'), a = el('a', '', e.subject);
+  a.href = '#entry/' + encodeURIComponent(e.id); h.append(a); h.dataset.skip = '1';
+  const text = e.content.replace(/\s+/g, ' ');
+  body.append(h, el('div', 'small entry-title mb-1', text.length > 140 ? text.slice(0, 140) + '…' : text));
+  const tags = el('div', 'd-flex flex-wrap gap-1'); e.tags.forEach(t => tags.append(tagButton(t, '#' + t))); body.append(tags);
+  const act = el('div', 'mt-2'); act.append(markButton(e)); body.append(act);
+  c.append(body); return c;
+}
+function detail(e, rows) {
+  const at = rows.findIndex(x => x.id === e.id);
+  const bar = el('div', 'd-flex gap-2 mb-2');
+  const nav = (label, target) => {
+    const b = el('button', 'btn btn-sm btn-outline-light', label); b.type = 'button'; b.disabled = target === null;
+    b.onclick = () => { if (target) location.hash = 'entry/' + encodeURIComponent(target); else { showList(); render(); } };
+    return b;
+  };
+  bar.append(nav('Back to list', ''), nav('Previous', at > 0 ? rows[at - 1].id : null), nav('Next', at >= 0 && at < rows.length - 1 ? rows[at + 1].id : null));
+  return [bar, card(e)];
+}
+function pager(pages) {
+  const bar = el('div', 'd-flex gap-2 align-items-center justify-content-center');
+  const step = (label, d) => {
+    const b = el('button', 'btn btn-sm btn-outline-light', label); b.type = 'button'; b.disabled = page + d < 1 || page + d > pages;
+    b.onclick = () => { page += d; render(); $('journal').scrollIntoView(); };
+    return b;
+  };
+  bar.append(step('Previous page', -1), el('span', 'small', `Page ${page} of ${pages}`), step('Next page', 1));
+  return bar;
+}
+let marks = {};
+function cleanMarks(raw) {
+  const out = Object.create(null);
+  Object.entries(raw && typeof raw === 'object' ? raw : {}).forEach(([id, m]) => {
+    if (m && typeof m.on === 'boolean' && typeof m.at === 'string') out[id] = { on: m.on, at: m.at };
+  });
+  return out;
+}
+function loadMarks() {
+  try { marks = cleanMarks(JSON.parse(localStorage.getItem(MARK_KEY))); } catch (err) { marks = cleanMarks({}); }
+}
+function saveMarks(next) {
+  try { localStorage.setItem(MARK_KEY, JSON.stringify(next)); marks = next; return true; }
+  catch (err) { notify('Could not save the bookmark: browser storage is full or blocked.', 'danger'); return false; }
+}
+const isMarked = id => !!marks[id]?.on;
+function markButton(e) {
+  const on = isMarked(e.id);
+  const b = el('button', `btn btn-sm ${on ? 'btn-warning' : 'btn-outline-warning'}`, on ? '★ Bookmarked' : '☆ Bookmark');
+  b.type = 'button'; b.setAttribute('aria-pressed', on);
+  b.onclick = () => { if (saveMarks(Object.assign(cleanMarks(marks), { [e.id]: { on: !on, at: new Date().toISOString() } }))) render(); };
+  return b;
+}
+function renderMarks() {
+  const list = entries.filter(e => isMarked(e.id)).sort((a, b) => b.dateTime.localeCompare(a.dateTime));
+  const link = (e, cls) => {
+    const a = el('a', cls, e.subject); a.href = '#entry/' + encodeURIComponent(e.id); a.title = stampText(e.dateTime);
+    a.onclick = () => { if (viewId() === e.id) $('journal').scrollIntoView(); };
+    return a;
+  };
+  const none = () => 'None yet. Use Bookmark on any entry.';
+  $('marks').replaceChildren(...(list.length ? list.map(e => link(e, 'link-light')) : [el('div', 'text-secondary px-2', none())]));
+  $('marksMenu').replaceChildren(...(list.length ? list.map(e => { const li = el('li'); li.append(link(e, 'dropdown-item')); return li; })
+    : [el('li', 'dropdown-item-text small text-secondary', none())]));
+  $('marksBtn').textContent = `Bookmarks (${list.length})`;
+  $('marksHead').textContent = `★ Bookmarks (${list.length})`;
+}
+function render() {
+  renderMarks();
+  const known = [...new Set(entries.flatMap(e => e.tags))].sort();
+  [...activeTags].forEach(t => { if (!known.includes(t)) activeTags.delete(t); });
+  $('tagCloud').replaceChildren(...known.map(t => tagButton(t, `#${t} (${entries.filter(e => e.tags.includes(t)).length})`)));
+  const rows = filtered();
+  $('count').textContent = `${rows.length} of ${entries.length} entries`;
+  const open = entries.find(e => e.id === viewId());
+  if (open) return $('list').replaceChildren(...detail(open, rows));
+  const pages = Math.max(1, Math.ceil(rows.length / PAGE));
+  page = Math.min(Math.max(page, 1), pages);
+  const shown = rows.slice((page - 1) * PAGE, page * PAGE).map(row);
+  if (!rows.length) shown.push(el('p', 'text-secondary', entries.length ? 'No entries match these filters.' : 'No entries yet. Choose New entry to write one.'));
+  if (pages > 1) shown.push(pager(pages));
+  $('list').replaceChildren(...shown);
+}
+const refilter = () => { page = 1; showList(); render(); };
+['q','scope','from','to','sort','marked'].forEach(id => $(id).addEventListener('input', refilter));
+window.addEventListener('hashchange', () => { render(); if (viewId()) $('journal').scrollIntoView(); });
+window.addEventListener('popstate', render);
+$('clearFilters').onclick = () => {
+  ['q','from','to'].forEach(id => $(id).value = ''); $('scope').value = 'all'; $('sort').value = 'desc'; $('marked').checked = false;
+  activeTags.clear(); refilter();
+};
+
+$('exportBtn').onclick = () => {
+  const data = { app: 'daily-journal', schemaVersion: 2, exportedAt: new Date().toISOString(), entries, bookmarks: marks };
+  const a = el('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+  a.download = `journal-backup_${nowLocal().replace(':', '')}.json`;
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+};
+$('importBtn').onclick = () => $('file').click();
+$('file').onchange = async ev => {
+  const f = ev.target.files[0]; if (!f) return;
+  try {
+    const data = JSON.parse(await f.text());
+    const list = Array.isArray(data) ? data : data.entries;
+    if (!Array.isArray(list)) throw new Error('no entries');
+    const map = new Map(entries.map(e => [e.id, e]));
+    let added = 0, updated = 0, kept = 0, bad = 0;
+    list.forEach(raw => {
+      const e = normalise(raw);
+      if (!e) return bad++;
+      const mine = map.get(e.id);
+      if (!mine) { map.set(e.id, e); added++; }
+      else if (e.updatedAt > mine.updatedAt) { map.set(e.id, e); updated++; }
+      else kept++;
+    });
+    if (persist([...map.values()])) {
+      const next = cleanMarks(marks);
+      Object.entries(cleanMarks(data.bookmarks)).forEach(([id, m]) => { if (!next[id] || m.at > next[id].at) next[id] = m; });
+      saveMarks(next); render(); notify(`Import: ${added} added, ${updated} updated, ${kept} unchanged, ${bad} skipped as invalid.`, bad ? 'warning' : 'success'); }
+  } catch (err) {
+    notify('That file is not a valid journal JSON file. Nothing was changed.', 'danger');
+  }
+  ev.target.value = '';
+};
+window.addEventListener('beforeunload', ev => { if (dirty) { ev.preventDefault(); ev.returnValue = ''; } });
+window.addEventListener('storage', ev => { if (ev.key === KEY || ev.key === MARK_KEY) { load(); loadMarks(); render(); } });
+
+// Table of contents generated from the real headings; a link opens its panel first
+const heads = [...document.querySelectorAll('main h2, main h3:not([data-skip])')];
+function goTo(h) {
+  const section = h.closest('section'), body = section.querySelector(':scope > .collapse');
+  const own = h.querySelector('[data-bs-target^="#v"]');
+  if (own) bootstrap.Collapse.getOrCreateInstance(document.querySelector(own.dataset.bsTarget), { toggle: false }).show();
+  if (body && !body.classList.contains('show')) {
+    body.addEventListener('shown.bs.collapse', () => h.scrollIntoView(), { once: true });
+    openPanel(section.id);
+  } else h.scrollIntoView();
+}
+heads.forEach((h, i) => {
+  if (!h.id) h.id = 'h-' + i;
+  const a = el('a', h.tagName === 'H3' ? 'sub link-light' : 'link-light', h.dataset.toc || h.textContent.trim());
+  a.href = '#' + h.id; a.dataset.head = i; a.onclick = ev => { ev.preventDefault(); goTo(h); }; $('toc').append(a);
+});
+function spy() {
+  let cur = -1;
+  heads.forEach((h, i) => { if (h.offsetParent && h.getBoundingClientRect().top < 140) cur = i; });
+  $('toc').querySelectorAll('a').forEach(a => a.classList.toggle('active', +a.dataset.head === Math.max(cur, 0)));
+}
+window.addEventListener('scroll', spy, { passive: true });
+document.querySelectorAll('[data-panel]').forEach(btn => btn.onclick = () => {
+  const id = btn.dataset.panel, body = $(id + 'Body');
+  const collapse = bootstrap.Collapse.getOrCreateInstance(body, { toggle: false });
+  const box = body.getBoundingClientRect();
+  if (body.classList.contains('show') && box.bottom > 120 && box.top < innerHeight) return collapse.hide();
+  goTo($(id + 'Head'));
+});
+// Mermaid needs a visible container, so draw when the Design panel first opens
+$('designBody').addEventListener('shown.bs.collapse', () => { if (window.mermaid) mermaid.run({ querySelector: '#designBody .mermaid' }); });
+load(); loadMarks(); resetForm(); render(); spy();
+if (!ready) notify('Editor libraries did not load, so writing and editing are off. Check your internet connection and reload.', 'warning');
+if (window.mermaid) mermaid.initialize({ startOnLoad: false, theme: 'default' });
+})();
+</script>
+</body>
+</html>
